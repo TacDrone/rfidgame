@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RFID Mystery Vault 16:9</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #e0e0e0;
+            overflow: hidden; /* ห้ามเลื่อนหน้าจอ */
+            height: 100vh;
+            width: 100vw;
+        }
+        .font-cyber { font-family: 'Orbitron', sans-serif; }
+        
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.1);
+            border-radius: 1.5rem;
+        }
+
+        .scanning-active {
+            animation: pulse-glow 1.5s infinite;
+        }
+
+        @keyframes pulse-glow {
+            0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.4); border-color: rgba(34, 211, 238, 0.2); }
+            70% { box-shadow: 0 0 20px 10px rgba(34, 211, 238, 0); border-color: rgba(34, 211, 238, 0.8); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); border-color: rgba(34, 211, 238, 0.2); }
+        }
+
+        .card-pop {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* ซ่อน Scrollbar ของ Log */
+        #scanLog::-webkit-scrollbar { width: 4px; }
+        #scanLog::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <div class="w-full max-w-6xl aspect-[16/9] grid grid-cols-12 gap-4 relative">
+        
+        <!-- Decoration Background -->
+        <div class="absolute -top-24 -left-24 w-96 h-96 bg-cyan-500/10 rounded-full blur-[120px] -z-10"></div>
+        <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-purple-500/10 rounded-full blur-[120px] -z-10"></div>
+
+        <!-- LEFT COLUMN: Main Scanner (8 Cols) -->
+        <div class="col-span-8 flex flex-col gap-4">
+            <!-- Header Panel -->
+            <div class="glass-panel p-6 flex justify-between items-center border-l-4 border-l-cyan-500">
+                <div>
+                    <h1 class="text-3xl font-cyber font-bold tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 to-blue-500">
+                        RFID VAULT SYSTEM
+                    </h1>
+                    <p class="text-gray-400 text-xs mt-1 uppercase tracking-widest font-semibold">Security Level: Class-A Terminal</p>
+                </div>
+                <div id="systemClock" class="text-right font-mono text-cyan-500/70 text-sm">LOADING...</div>
+            </div>
+
+            <!-- Scanner & Result Area -->
+            <div class="flex-1 glass-panel p-8 grid grid-cols-2 gap-8 items-center relative overflow-hidden">
+                <!-- Scan Zone -->
+                <div id="scanZone" class="relative group cursor-pointer aspect-square rounded-full bg-slate-900/50 border-2 border-dashed border-slate-700 flex flex-col items-center justify-center transition-all duration-500 hover:border-cyan-500/50">
+                    <div id="statusIcon" class="w-24 h-24 mb-4 text-cyan-500/30 transition-all duration-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewbox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                        </svg>
+                    </div>
+                    <p id="statusText" class="text-cyan-400/50 font-cyber text-[10px] tracking-[0.3em] animate-pulse uppercase">Please Place Card</p>
+                    <input type="text" id="rfidInput" class="absolute inset-0 opacity-0 cursor-default" autofocus>
+                </div>
+
+                <!-- Result Display -->
+                <div id="resultDisplay" class="h-full flex flex-col justify-center border-l border-slate-800 pl-8 opacity-50">
+                    <div id="resultContent" class="hidden card-pop">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span id="rarityBadge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest"></span>
+                            <span id="tagIdDisplay" class="text-[10px] text-gray-500 font-mono"></span>
+                        </div>
+                        <div id="itemEmoji" class="text-7xl mb-4">🛸</div>
+                        <h2 id="itemName" class="text-3xl font-bold text-white mb-2 leading-tight"></h2>
+                        <p id="itemDesc" class="text-gray-400 text-sm italic mb-6"></p>
+                        <div class="h-1 w-20 bg-cyan-500 rounded-full"></div>
+                    </div>
+                    <div id="waitingPlaceholder" class="text-center py-10">
+                        <p class="text-slate-600 font-cyber text-xs">Waiting for authentication...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Controls -->
+            <div class="glass-panel p-4 flex gap-4 items-center">
+                <div class="flex-1 relative">
+                    <input type="text" id="manualInput" placeholder="กรอกรหัสด้วยตนเอง (Manual Override)..."
+                        class="w-full bg-slate-900/80 border border-slate-700 rounded-xl py-3 px-4 text-sm text-cyan-400 placeholder-slate-600 focus:outline-none focus:border-cyan-500/50 transition-all">
+                    <button onclick="handleManualSubmit()" class="absolute right-2 top-2 bottom-2 px-6 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-lg transition-all active:scale-95">
+                        ตกลง
+                    </button>
+                </div>
+                <button onclick="simulateScan()" class="py-3 px-6 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold border border-slate-700 transition-all">
+                    จำลองสแกน
+                </button>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Logs (4 Cols) -->
+        <div class="col-span-4 flex flex-col">
+            <div class="glass-panel flex-1 flex flex-col overflow-hidden">
+                <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-900/30">
+                    <h3 class="text-xs font-cyber font-bold text-slate-400 uppercase tracking-widest">Activity Log</h3>
+                    <button onclick="clearLogs()" class="text-[10px] text-slate-500 hover:text-red-400 uppercase font-bold">Clear</button>
+                </div>
+                <div id="scanLog" class="flex-1 overflow-y-auto p-4 space-y-3">
+                    <!-- Logs generated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const rfidInput = document.getElementById('rfidInput');
+        const manualInput = document.getElementById('manualInput');
+        const statusText = document.getElementById('statusText');
+        const scanZone = document.getElementById('scanZone');
+        const scanLog = document.getElementById('scanLog');
+        const resultDisplay = document.getElementById('resultDisplay');
+        const resultContent = document.getElementById('resultContent');
+        const waitingPlaceholder = document.getElementById('waitingPlaceholder');
+
+        // Logic ตามที่กำหนด
+        const specialRewards = {
+            "123456": { name: "ลบบรรทัดออก 3 บรรทัด", emoji: "💎", rarity: "Common", color: "text-blue-400", bg: "bg-blue-500/10", desc: "โชคดี! ภาระลดลงเล็กน้อย" },
+            "00012": { name: "ลบบรรทัดออก 5 บรรทัด", emoji: "🔥", rarity: "Rare", color: "text-orange-400", bg: "bg-orange-500/10", desc: "ว้าว! หายไปเยอะเลย" },
+            "23456": { name: "เพิ่มบรรทัด 5 บรรทัด", emoji: "💀", rarity: "Trap", color: "text-red-400", bg: "bg-red-500/10", desc: "งานเข้าแล้วเพื่อนเอ๋ย" },
+            "332411": { name: "เต้นหน้าห้อง +10 บรรทัด", emoji: "💃", rarity: "Legendary", color: "text-yellow-400", bg: "bg-yellow-500/10", desc: "เตรียมตัวโชว์สเต็ปเพื่อความรอด!" },
+            "175833": { name: "หัก 5 คะแนนทั้งห้อง", emoji: "☢️", rarity: "Crisis", color: "text-red-600", bg: "bg-red-600/20", desc: "มหันตภัยมาเยือนเพื่อนพ้อง!" }
+        };
+
+        const defaultReward = { name: "ไม่พบข้อมูลรหัส", emoji: "🚫", rarity: "Unknown", color: "text-slate-500", bg: "bg-slate-800", desc: "รหัสนี้ไม่ได้รับการลงทะเบียนในระบบ" };
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, duration, type = 'sine', vol = 0.1) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // Clock Update
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('systemClock').innerText = now.toLocaleTimeString('en-US', { hour12: false });
+        }, 1000);
+
+        // RFID Handle
+        rfidInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                processScan(rfidInput.value.trim());
+                rfidInput.value = '';
+            }
+        });
+
+        function handleManualSubmit() {
+            const val = manualInput.value.trim();
+            if (val) {
+                processScan(val);
+                manualInput.value = '';
+            }
+        }
+
+        manualInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') handleManualSubmit();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (e.target !== manualInput) rfidInput.focus();
+        });
+
+        function simulateScan() {
+            const codes = Object.keys(specialRewards);
+            const mockId = codes[Math.floor(Math.random() * codes.length)];
+            processScan(mockId);
+        }
+
+        async function processScan(id) {
+            if (!id) return;
+            
+            // UI Auth state
+            scanZone.classList.add('scanning-active');
+            statusText.innerText = "AUTHENTICATING...";
+            statusText.classList.replace('text-cyan-400/50', 'text-yellow-400');
+            playTone(600, 0.05);
+            
+            // Dramatic Delay
+            await new Promise(r => setTimeout(r, 800));
+
+            const reward = specialRewards[id] || defaultReward;
+            displayResult(id, reward);
+            addToLog(id, reward);
+            
+            // UI Reset
+            scanZone.classList.remove('scanning-active');
+            statusText.innerText = "PLEASE PLACE CARD";
+            statusText.classList.replace('text-yellow-400', 'text-cyan-400/50');
+        }
+
+        function displayResult(id, reward) {
+            resultDisplay.classList.remove('opacity-50');
+            waitingPlaceholder.classList.add('hidden');
+            resultContent.classList.remove('hidden');
+            
+            // Update Text
+            const badge = document.getElementById('rarityBadge');
+            badge.innerText = reward.rarity;
+            badge.className = `px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest ${reward.bg} ${reward.color}`;
+            
+            document.getElementById('tagIdDisplay').innerText = `TAG: ${id}`;
+            document.getElementById('itemEmoji').innerText = reward.emoji;
+            document.getElementById('itemName').innerText = reward.name;
+            document.getElementById('itemDesc').innerText = reward.desc;
+
+            // Effects
+            if (reward.rarity === 'Legendary') {
+                confetti({
+                    particleCount: 150,
+                    spread: 70,
+                    origin: { x: 0.4, y: 0.6 },
+                    colors: ['#fbbf24', '#f59e0b', '#ffffff']
+                });
+                playTone(523, 0.2); setTimeout(() => playTone(659, 0.2), 150); setTimeout(() => playTone(783, 0.4), 300);
+            } else if (reward.rarity === 'Crisis') {
+                playTone(100, 0.8, 'sawtooth', 0.2);
+                document.body.classList.add('bg-red-950/40');
+                setTimeout(() => document.body.classList.remove('bg-red-950/40'), 600);
+            } else {
+                playTone(880, 0.1);
+            }
+        }
+
+        function addToLog(id, reward) {
+            const entry = document.createElement('div');
+            entry.className = "bg-slate-900/80 border border-slate-800 p-3 rounded-xl card-pop flex items-center justify-between";
+            entry.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <span class="text-xl">${reward.emoji}</span>
+                    <div>
+                        <p class="text-[11px] font-bold text-white truncate max-w-[120px]">${reward.name}</p>
+                        <p class="text-[9px] text-slate-500 font-mono">${id}</p>
+                    </div>
+                </div>
+                <span class="text-[8px] font-black uppercase ${reward.color}">${reward.rarity}</span>
+            `;
+            scanLog.prepend(entry);
+            
+            // ลบอันเก่าออกถ้าเยอะเกินไป
+            if (scanLog.children.length > 10) {
+                scanLog.removeChild(scanLog.lastChild);
+            }
+        }
+
+        function clearLogs() {
+            scanLog.innerHTML = '';
+            resultContent.classList.add('hidden');
+            waitingPlaceholder.classList.remove('hidden');
+            resultDisplay.classList.add('opacity-50');
+        }
+    </script>
+</body>
+</html>
