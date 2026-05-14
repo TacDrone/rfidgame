@@ -104,7 +104,7 @@
             <!-- Footer Controls -->
             <div class="glass-panel p-4 flex gap-4 items-center">
                 <div class="flex-1 relative">
-                    <input type="text" id="manualInput" placeholder="กรอกรหัสด้วยตนเอง (Manual Override)..."
+                    <input type="text" id="manualInput" placeholder="กรอกรหัสด้วยตนเอง (Manual Override)..." 
                         class="w-full bg-slate-900/80 border border-slate-700 rounded-xl py-3 px-4 text-sm text-cyan-400 placeholder-slate-600 focus:outline-none focus:border-cyan-500/50 transition-all">
                     <button onclick="handleManualSubmit()" class="absolute right-2 top-2 bottom-2 px-6 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-lg transition-all active:scale-95">
                         ตกลง
@@ -140,16 +140,50 @@
         const resultContent = document.getElementById('resultContent');
         const waitingPlaceholder = document.getElementById('waitingPlaceholder');
 
-        // Logic ตามที่กำหนด
         const specialRewards = {
-            "123456": { name: "ลบบรรทัดออก 3 บรรทัด", emoji: "💎", rarity: "Common", color: "text-blue-400", bg: "bg-blue-500/10", desc: "โชคดี! ภาระลดลงเล็กน้อย" },
-            "00012": { name: "ลบบรรทัดออก 5 บรรทัด", emoji: "🔥", rarity: "Rare", color: "text-orange-400", bg: "bg-orange-500/10", desc: "ว้าว! หายไปเยอะเลย" },
-            "23456": { name: "เพิ่มบรรทัด 5 บรรทัด", emoji: "💀", rarity: "Trap", color: "text-red-400", bg: "bg-red-500/10", desc: "งานเข้าแล้วเพื่อนเอ๋ย" },
-            "332411": { name: "เต้นหน้าห้อง +10 บรรทัด", emoji: "💃", rarity: "Legendary", color: "text-yellow-400", bg: "bg-yellow-500/10", desc: "เตรียมตัวโชว์สเต็ปเพื่อความรอด!" },
-            "175833": { name: "หัก 5 คะแนนทั้งห้อง", emoji: "☢️", rarity: "Crisis", color: "text-red-600", bg: "bg-red-600/20", desc: "มหันตภัยมาเยือนเพื่อนพ้อง!" }
+            "4077166938": { 
+                name: "เต้นหน้าห้อง +3 บรรทัด", 
+                emoji: "💃", 
+                rarity: "Dance", 
+                color: "text-pink-400", 
+                bg: "bg-pink-500/10", 
+                desc: "ลุกขึ้นมาโชว์สเต็ปด่วน! เพื่อแลกกับการเพิ่ม 3 บรรทัด" 
+            },
+            "4066935130": { 
+                name: "ลบ 5 บรรทัด (ถ้าเต้นจะไม่ลบ)", 
+                emoji: "⚖️", 
+                rarity: "Challenge", 
+                color: "text-emerald-400", 
+                bg: "bg-emerald-500/10", 
+                desc: "โอกาสทอง! จะยอมลบ 5 บรรทัด หรือจะเต้นเพื่อรักษายอดเดิม?" 
+            },
+            "4077171034": { 
+                name: "เต้นหน้าห้อง +5 บรรทัด", 
+                emoji: "🔥", 
+                rarity: "Hard Mode", 
+                color: "text-orange-400", 
+                bg: "bg-orange-500/10", 
+                desc: "วอร์มร่างกายให้พร้อม งานนี้เพิ่ม 5 บรรทัดเน้นๆ!" 
+            },
+            "4127969626": { 
+                name: "เต้นหน้าห้อง +10 บรรทัด", 
+                emoji: "👑", 
+                rarity: "Legendary", 
+                color: "text-yellow-400", 
+                bg: "bg-yellow-500/10", 
+                desc: "คอนเสิร์ตใหญ่มาเยือน! จัดไป 10 บรรทัดเพื่อความอยู่รอด" 
+            },
+            "4117770586": { 
+                name: "หัก 5 คะแนนทั้งห้อง (ถ้าเต้นจะไม่หัก)", 
+                emoji: "☢️", 
+                rarity: "Crisis", 
+                color: "text-red-500", 
+                bg: "bg-red-500/20", 
+                desc: "ชะตากรรมของเพื่อนอยู่ในมือคุณ! เต้นซะ ไม่งั้นคะแนนหายยกคลาส" 
+            }
         };
 
-        const defaultReward = { name: "ไม่พบข้อมูลรหัส", emoji: "🚫", rarity: "Unknown", color: "text-slate-500", bg: "bg-slate-800", desc: "รหัสนี้ไม่ได้รับการลงทะเบียนในระบบ" };
+        const defaultReward = { name: "รหัสไม่ถูกต้อง", emoji: "❓", rarity: "Unknown", color: "text-slate-500", bg: "bg-slate-800", desc: "รหัสนี้ไม่มีในระบบนิรภัย โปรดตรวจสอบอีกครั้ง" };
 
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         function playTone(freq, duration, type = 'sine', vol = 0.1) {
@@ -240,11 +274,11 @@
 
             // Effects
             if (reward.rarity === 'Legendary') {
-                confetti({
-                    particleCount: 150,
-                    spread: 70,
+                confetti({ 
+                    particleCount: 150, 
+                    spread: 70, 
                     origin: { x: 0.4, y: 0.6 },
-                    colors: ['#fbbf24', '#f59e0b', '#ffffff']
+                    colors: ['#fbbf24', '#f59e0b', '#ffffff'] 
                 });
                 playTone(523, 0.2); setTimeout(() => playTone(659, 0.2), 150); setTimeout(() => playTone(783, 0.4), 300);
             } else if (reward.rarity === 'Crisis') {
